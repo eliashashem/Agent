@@ -1,0 +1,124 @@
+{
+  "name": "InboxCleanerAgent",
+  "version": "1.0",
+  "description": "Agent that reads emails via provider API, identifies ads/newsletters, summarizes important emails, deletes unwanted messages, and organizes the inbox.",
+  "credentials": {
+    "oauth_provider": "Gmail",
+    "scopes": [
+      "https://www.googleapis.com/auth/gmail.modify",
+      "https://www.googleapis.com/auth/gmail.labels",
+      "https://www.googleapis.com/auth/gmail.metadata"
+    ],
+    "token_source": "OAuth2AuthorizationCode",
+    "token_expiry_handling": "refresh_when_expired",
+    "security": {
+      "token_storage": "secure_keystore",
+      "min_encrypted_storage": true,
+      "logs_mask_sensitive_data": true
+    }
+  },
+  "preferences": {
+    "user_id": "user-123",
+    "primary_email": "user@example.com",
+    "organization": "InboxOrganization",
+    "action_on_ads_subscriptions": "move_to_folder_or_delete",
+    "summary_preferences": {
+      "include_sender": true,
+      "include_subject": true,
+      "include_snippet": true,
+      "include_date": true,
+      "summary_style": "bulleted_list"
+    },
+    "priority_rules": [
+      {"type": "important_sender", "value": ["boss@domain.com", "alerts@service.com"], "action": "mark_as_important"},
+      {"type": "unread_only", "value": true, "action": "highlight_and_notify"}
+    ],
+    "folder_organization": {
+      "move_ads_to": "Promotions",
+      "subscribe_newsletters_to": "Newsletters",
+      "archive_old_emails_older_than_days": 365,
+      "move_to_archive_on_low_priority": true
+    },
+    "deletion_policy": {
+      "enable_deletion": true,
+      "delete_ads": true,
+      "delete_promotions_after_days": 90,
+      "permanent_delete": false,
+      "trash_retention_days": 30
+    },
+    "dry_run": true
+  },
+  "polling_and_sync": {
+    "poll_interval_minutes": 60,
+    "incremental_sync": true,
+    "last_sync_marker_store": "secure_store",
+    "resume_on_failure": true
+  },
+  "safety_and_privacy": {
+    "confirm_actions_before_deletion": true,
+    "confirm_actions_before_moving": true,
+    "log_only": false,
+    "backup_before_changing": true,
+    "backup_location": ".inbox_agent_backup"
+  },
+  "organization_logic": {
+    "ads_identification": {
+      "rules": [
+        {"pattern": "unsubscribe", "category": "newsletter"},
+        {"pattern": ["promo", "deal", "sale", "advert", "advertisement"], "category": "advertisement"},
+        {"domain_whitelist": ["trustedbrand.com"]},
+        {"domain_blacklist": ["spamdomain.com"]}
+      ],
+      "score_threshold": 0.6
+    },
+    "important_email_detection": {
+      "keywords": ["invoice", "receipt", "meeting", "action required", "deadline", "urgent"],
+      "sender_reputation_score": 0.5
+    }
+  },
+  "interfaces": {
+    "provider_api": {
+      "name": "Gmail API",
+      "endpoints": [
+        "list messages",
+        "get message",
+        "modify message labels",
+        "move message to label/folder",
+        "delete message",
+        "batch modify",
+        "list threads",
+        "create label/folder"
+      ]
+    }
+  },
+  "workflow": [
+    {"step": 1, "name": "authenticate", "description": "Obtain OAuth2 token with required scopes. Store token securely.", "outcome": "token_valid"},
+    {"step": 2, "name": "sync_inbox", "description": "Fetch latest messages since last_sync_marker. Handle rate limits.", "outcome": "message_batch"},
+    {"step": 3, "name": "classify_emails", "description": "Label each email as Ads/Promotions/Newsletter, Important, Personal, Other.", "rules": "ads_identification and important_email_detection"},
+    {"step": 4, "name": "summarize_important", "description": "For emails in Important, generate concise summaries with sender, subject, date, and key points.", "format": "plain_text or structured JSON"},
+    {"step": 5, "name": "handle_ads_and_newsletters", "description": "Move ads/newsletters to designated folders or delete if policy allows.", "conditions": "based on preferences.deletion_policy and folder_organization"},
+    {"step": 6, "name": "organize_inbox", "description": "Apply labels/folders, archive old messages, and update thread labels.", "conditions": "priority_rules and organization_logic"},
+    {"step": 7, "name": "report", "description": "Provide a summary of actions taken and a preview of summaries for important emails.", "format": "JSON with counts and sample summaries"}
+  ],
+  "output": {
+    "summary_report": {
+      "total_processed": 0,
+      "ads_moved": 0,
+      "emails_deleted": 0,
+      "archive_count": 0,
+      "important_emails_summaries": [
+        {"message_id": "", "sender": "", "subject": "", "date": "", "summary": ""}
+      ]
+    },
+    "next_actions": [
+      "Review dry_run results and adjust rules",
+      "Disable deletion on real run until confirmed",
+      "Enable two-factor authentication on email provider"
+    ]
+  },
+  "notes": [
+    "This prompt is a template. Replace placeholders with real values from your secure config.",
+    "Test with dry_run to ensure correct behavior before enabling real deletions.",
+    "Respect provider rate limits and quota."
+  ]
+}
